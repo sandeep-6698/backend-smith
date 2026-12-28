@@ -126,6 +126,8 @@ export const getUserByEmail = async (
   email: string,
   projection?: ProjectionType<IUser>
 ) => {
+  // an undefined email would otherwise match any user without one
+  if (!email) return null;
   const result = await UserSchema.findOne({ email }, projection).lean();
   return result;
 };

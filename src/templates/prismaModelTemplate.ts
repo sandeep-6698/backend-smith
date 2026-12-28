@@ -9,6 +9,12 @@ const scalarPrismaType: Record<string, string> = {
   Date: "DateTime",
 };
 
+/** Prisma needs named relations when one model references another more than once. */
+export const relationName = (model: string, key: string, ref: string, fields: Field[]) =>
+  fields.filter((field) => field.ref && toPascalCase(field.ref) === ref).length > 1
+    ? `${model}_${key}`
+    : undefined;
+
 const toPrismaFieldType = (field: Field): string => {
   if (isJsonField(field) || field.enum) {
     return field.required ? "String" : "String?";
@@ -26,7 +32,8 @@ export const prismaModelTemplate = (module: string, fields: string[]): string =>
       if (field.ref) {
         const refName = toPascalCase(field.ref);
         const optional = field.required ? "" : "?";
-        return `  ${key}Id ${field.required ? "String" : "String?"}\n  ${key} ${refName}${optional} @relation(fields: [${key}Id], references: [id])`;
+        const relation = relationName(name, key, refName, Object.values(parsedFields));
+        return `  ${key}Id ${field.required ? "String" : "String?"}\n  ${key} ${refName}${optional} @relation(${relation ? `"${relation}", ` : ""}fields: [${key}Id], references: [id])`;
       }
       return `  ${key} ${toPrismaFieldType(field)}`;
     })

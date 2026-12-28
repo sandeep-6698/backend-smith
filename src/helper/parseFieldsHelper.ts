@@ -41,7 +41,7 @@ const getType = (field: string) => {
     if (possibleFields[fields]) {
       return { type: [fields] };
     } else {
-      if (value.includes("|")) {
+      if (value.includes("|") && !fields.includes(":")) {
         return { type: ["String"], enum: fields.split("|") };
       }
       const result = parseFieldsHelper(fields.split(" "));

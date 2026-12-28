@@ -12,6 +12,8 @@ function generateValidations(schema: Record<string, Field>, parentKey = '', requ
 
         if (value.required && required) {
             validationLine += `.notEmpty().withMessage('${fieldKey} is required')`;
+        } else {
+            validationLine += `.optional()`;
         }
 
         if (value.ref) {
@@ -87,6 +89,8 @@ function generateValidations(schema: Record<string, Field>, parentKey = '', requ
                 validationLine += `.isNumeric().withMessage('${fieldKey} must be a number')`;
             } else if (value.type === 'Boolean') {
                 validationLine += `.isBoolean().withMessage('${fieldKey} must be a boolean')`;
+            } else if (value.type === 'Date') {
+                validationLine += `.isISO8601().withMessage('${fieldKey} must be an ISO 8601 date')`;
             }
         } else if (typeof value.type === 'object') {
             // Handle nested objects

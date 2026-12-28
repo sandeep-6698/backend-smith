@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import fs from "fs";
 import path from "path";
 import prompts from "prompts";
@@ -59,12 +60,27 @@ const TYPEORM_EXAMPLE_URL: Record<Exclude<DatabaseEngine, "mongodb">, string> = 
   sqlite: "./dev.sqlite",
 };
 
+// credentials match the services in docker-compose.yml
 const PRISMA_EXAMPLE_URL: Record<PrismaDbEngine, string> = {
-  postgres: "postgresql://user:password@localhost:5432/app",
-  mysql: "mysql://user:password@localhost:3306/app",
+  postgres: "postgresql://postgres:postgres@localhost:5432/app",
+  mysql: "mysql://root:mysql@localhost:3306/app",
   sqlite: "file:./dev.db",
   mssql:
-    "sqlserver://localhost:1433;database=app;user=sa;password=yourpassword;trustServerCertificate=true",
+    "sqlserver://localhost:1433;database=app;user=sa;password=YourStrong!Passw0rd;trustServerCertificate=true",
+};
+
+/** Alpine needs openssl, the client must be generated, and the tables created on first start. */
+const addPrismaToDockerfile = (destination: string) => {
+  const dockerfile = path.join(destination, "Dockerfile");
+  const content = fs
+    .readFileSync(dockerfile, "utf-8")
+    .replace("WORKDIR /app/backend\n", "RUN apk add --no-cache openssl\nWORKDIR /app/backend\n")
+    .replace("RUN npm run build\n", "RUN npx prisma generate && npm run build\n")
+    .replace(
+      'CMD ["node", "dist/index.js"]',
+      'CMD ["sh", "-c", "npx prisma db push --skip-generate && node dist/index.js"]'
+    );
+  fs.writeFileSync(dockerfile, content);
 };
 
 const enableDecorators = (destination: string) => {
@@ -130,6 +146,9 @@ const applyDatabase = (destination: string, orm: Orm, dbEngine: DatabaseEngine) 
   addDependencies(destination, { "@prisma/client": "^5.20.0" });
   addDependencies(destination, { prisma: "^5.20.0" }, "devDependencies");
   appendEnvVars(destination, { DATABASE_URL: `"${PRISMA_EXAMPLE_URL[engine]}"` });
+  // the Prisma CLI reads only .env
+  fs.writeFileSync(path.join(destination, ".env"), `DATABASE_URL="${PRISMA_EXAMPLE_URL[engine]}"\n`);
+  addPrismaToDockerfile(destination);
 };
 
 const applyFramework = (destination: string, framework: Framework) => {
@@ -325,12 +344,17 @@ export const resolveSetup = async (options: SetupOptions): Promise<SetupAnswers>
 
 export const configureProject = (destination: string, answers: SetupAnswers) => {
   const { framework, orm, database, email, storage, socket } = answers;
+  // each project gets its own signing secret
+  const envPath = path.join(destination, ".env.local");
+  const env = fs.readFileSync(envPath, "utf-8");
+  fs.writeFileSync(envPath, env.replace('"TOP_SECRET"', `"${randomBytes(32).toString("hex")}"`));
+
   applyFramework(destination, framework);
   applyDatabase(destination, orm, database);
   applyEmailProvider(destination, email);
   applyStorageProvider(destination, storage);
   applySocket(destination, socket);
-  writeProjectConfig(destination, { framework, orm, database });
+  writeProjectConfig(destination, { framework, validator: "zod", orm, database });
   fs.writeFileSync(
     path.join(destination, "AGENTS.md"),
     agentsTemplate({ framework, orm, database })

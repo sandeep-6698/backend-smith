@@ -14,18 +14,18 @@ const toColumn = (key: string, field: Field): string => {
   const tsType = toTsType(field);
 
   if (Array.isArray(field.type) && typeof field.type[0] !== "string") {
-    return `  @Column({ type: "simple-json" })\n  ${key}${optional}: ${tsType};`;
+    return `  @Column({ nullable: ${!field.required}, type: "simple-json" })\n  ${key}${optional}: ${tsType};`;
   }
   if (typeof field.type === "object" && field.type !== null) {
-    return `  @Column({ type: "simple-json" })\n  ${key}${optional}: ${tsType};`;
+    return `  @Column({ nullable: ${!field.required}, type: "simple-json" })\n  ${key}${optional}: ${tsType};`;
   }
   if (Array.isArray(field.type)) {
     return field.enum
-      ? `  @Column({ type: "simple-json" })\n  ${key}${optional}: ${tsType};`
-      : `  @Column({ type: "simple-array" })\n  ${key}${optional}: ${tsType};`;
+      ? `  @Column({ nullable: ${!field.required}, type: "simple-json" })\n  ${key}${optional}: ${tsType};`
+      : `  @Column({ nullable: ${!field.required}, type: "simple-array" })\n  ${key}${optional}: ${tsType};`;
   }
   if (field.enum) {
-    return `  @Column({ type: "simple-enum", enum: [${field.enum.map((e) => `"${e}"`).join(", ")}] })\n  ${key}${optional}: ${tsType};`;
+    return `  @Column({ nullable: ${!field.required}, type: "simple-enum", enum: [${field.enum.map((e) => `"${e}"`).join(", ")}] })\n  ${key}${optional}: ${tsType};`;
   }
   return `  @Column({ nullable: ${!field.required} })\n  ${key}${optional}: ${tsType};`;
 };

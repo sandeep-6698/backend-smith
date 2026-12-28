@@ -40,8 +40,8 @@ export const controllerTemplate = (module: string) => {
 
 
             export const getAll${pName} = asyncHandler(async (req: Request, res: Response) => {
-                const page = req.query.page ? parseInt(req.query.page as string) : 1;
-                const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
+                const page = Math.max(1, parseInt(req.query.page as string) || 1);
+                const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
                 const skip = (page - 1) * limit;
                 const [result, total] = await Promise.all([
                     ${pName}Service.getAll${pName}({ skip, limit }),

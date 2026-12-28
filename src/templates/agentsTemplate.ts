@@ -20,7 +20,7 @@ export const agentsTemplate = ({ framework = "fastify", orm, database }: Project
     orm === "typeorm"
       ? "\n3. Add the new entity to every `entities: [...]` list in `app/common/services/data-source.ts`. This is not automatic."
       : orm === "prisma"
-      ? "\n3. Run `npx prisma db push` to apply the new model to the database."
+      ? "\n3. Run `npx prisma db push` to apply the new model. The Prisma CLI reads \`.env\` and the app reads \`.env.local\`, so keep DATABASE_URL the same in both."
       : "";
 
   return `# AGENTS.md
@@ -73,9 +73,15 @@ Then finish these steps by hand:
 
 - Controllers are framework independent: \`async (req: HttpRequest) => responseBody\`. Return the body; do not write to a response object.
 - Wrap success bodies with \`createResponse\` or \`createPaginatedResponse\`. Throw errors from \`@common/errors\`.
-- Routes connect them: \`validate(...)\` runs express-validator chains, \`handle(...)\` runs a controller.
+- Routes connect them: \`validate(...)\` parses the body with a Zod schema, \`handle(...)\` runs a controller.
+- \`validate\` replaces \`req.body\` with the parsed result, so fields missing from the schema never reach a controller. \`<module>.validation.ts\` also exports \`Create...Input\` and \`Edit...Input\` types.
 - Generated routes have no authentication. To protect one, import \`roleAuth\` from \`@common/http\`:
   \`${PROTECT_ROUTE[framework]}\`
-- Generated PATCH validation expects every string, number and boolean field. Add \`.optional()\` in \`<module>.validation.ts\` for partial updates.
+## Access rules
+
+- Listing, creating and inviting users needs the \`ADMIN\` role. A user can read, change or delete only their own account.
+- Only an admin can change \`email\`, \`role\`, \`active\`, \`blocked\` or \`blockReason\`. Passwords change through \`/change-password\`.
+- There is no default admin. Register a user, then set \`role\` to \`ADMIN\` in the database.
+- Socket.IO clients must send an access token: \`io(url, { auth: { token } })\`.
 `;
 };

@@ -1,39 +1,34 @@
 import http from "http";
-import { Server, Socket } from "socket.io";
+import { Server } from "socket.io";
+import { verifyToken } from "./auth.service";
+import logger from "./logger.service";
 
-export let socket: Socket;
+export let io: Server;
 
+/** Clients connect with `io(url, { auth: { token: accessToken } })` and join a room named after their user id. */
 export const initSocket = (server: http.Server) => {
-  const socketIo = new Server(server, {
+  io = new Server(server, {
     cors: {
       origin: "*",
     },
   });
 
-  socketIo.on("connection", (_socket) => {
-    socket = _socket;
-    const userId = socket.handshake.query?.userId as string;
-    if (userId && userId !== "undefined") {
-      socket.join(userId);
-      setTimeout(() => {
-        console.log({ userId });
-        socket.emit("message", { data: "test message" });
-      }, 3000);
-      console.log("User connected:", userId);
-    } else {
-      console.warn("Connection attempt without valid userId.");
+  io.use((socket, next) => {
+    try {
+      socket.data.user = verifyToken(socket.handshake.auth?.token, "access");
+      next();
+    } catch {
+      next(new Error("Unauthorized"));
     }
+  });
 
-    socket.on("disconnect", () => {
-      console.log("User disconnected:", userId);
-    });
+  io.on("connection", (socket) => {
+    const userId = String(socket.data.user._id);
+    void socket.join(userId);
+    logger.info(`User connected: ${userId}`);
 
-    socket.on("error", (err) => {
-      console.error("Socket error:", err);
-    });
-
-    socket.on("ping", (data) => {
-      socket.emit("pong", data);
-    });
+    socket.on("disconnect", () => logger.info(`User disconnected: ${userId}`));
+    socket.on("error", (error) => logger.error(error));
+    socket.on("ping", (data) => socket.emit("pong", data));
   });
 };

@@ -45,6 +45,8 @@
  *   get:
  *     tags: [User]
  *     summary: Get all users
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: query
  *         name: page
@@ -110,6 +112,8 @@
  *   get:
  *     tags: [User]
  *     summary: Get user by id
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -131,6 +135,8 @@
  *   delete:
  *     tags: [User]
  *     summary: Delete user by id
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -148,6 +154,8 @@
  *   post:
  *     tags: [User]
  *     summary: Create user
+ *     security:
+ *       - bearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -169,6 +177,8 @@
  *   put:
  *     tags: [User]
  *     summary: Replace user by id
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -196,6 +206,8 @@
  *   patch:
  *     tags: [User]
  *     summary: Update user by id
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -244,6 +256,8 @@
  *   post:
  *     tags: [User]
  *     summary: Invite a user by email
+ *     security:
+ *       - bearerAuth: []
  *     requestBody:
  *       required: true
  *       content:

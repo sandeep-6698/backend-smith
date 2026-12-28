@@ -1,6 +1,8 @@
 import { parseFieldsHelper } from "../helper/parseFieldsHelper";
 import { toPascalCase } from "../helper/toPascalCase"
 
+const tsName = (type: string) => (type === "Date" ? "Date" : type.toLowerCase());
+
 const toTypes = (fields: Record<string, any>) => {
     return `${Object.entries(fields).map(([key, value]) => {
         const { type, required, enum: enumTypes, ref } = value;
@@ -8,7 +10,7 @@ const toTypes = (fields: Record<string, any>) => {
             return `${key}Id${required ? '' : '?'}: string`
         }
         const isArray = Array.isArray(type)
-        const parsedType = typeof type == 'string' ? enumTypes ? `"${enumTypes.join('" | "')}"` : type.toLowerCase() : isArray && typeof type[0] == 'string' ? enumTypes ? `Array<"${enumTypes.join('" | "')}">` : `${type[0].toLowerCase()}` : `I${toPascalCase(key)}`
+        const parsedType = typeof type == 'string' ? enumTypes ? `"${enumTypes.join('" | "')}"` : tsName(type) : isArray && typeof type[0] == 'string' ? enumTypes ? `Array<"${enumTypes.join('" | "')}">` : tsName(type[0] as string) : `I${toPascalCase(key)}`
         return `${key}${required ? '' : '?'}: ${parsedType}${isArray && !enumTypes ? '[]' : ''}`
     }).join(';\n')}`
 }
