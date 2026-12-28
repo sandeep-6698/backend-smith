@@ -1,4 +1,3 @@
-import bodyParser from "body-parser";
 import compression from "compression";
 import cors from "cors";
 import express, { type Express, type Request, type Response } from "express";
@@ -11,41 +10,26 @@ import { loadConfig } from "@common/helper/config.hepler";
 loadConfig();
 
 import { swaggerSpec } from "@common/config/swagger.config";
-import errorHandler from "@common/middleware/error-handler.middleware";
+import { errorHandler } from "@common/http";
 import { initDB } from "@common/services/database.service";
+import { initSocket } from "@common/services/socket.service";
 import logger from "@common/services/logger.service";
-import { initPassport } from "@common/services/passport-jwt.service";
 import { initEmailWorker } from "@common/services/queue/email.worker";
 import routes from "./app/routes";
-import { type IUser } from "@user/user.dto";
 
-declare global {
-  namespace Express {
-    interface User extends Omit<IUser, "password"> {}
-    interface Request {
-      user?: User;
-    }
-  }
-}
-
-const port = Number(process.env.PORT) ?? 5000;
+const port = Number(process.env.PORT) || 5000;
 
 const app: Express = express();
 
 app.use(helmet());
 app.use(compression());
 app.use(cors());
-app.use(bodyParser.urlencoded({ extended: false }));
-app.use(bodyParser.json());
+app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 app.use(morgan("dev"));
 
 const initApp = async (): Promise<void> => {
-  // init mongodb
   await initDB();
-
-  // passport init
-  initPassport();
 
   // start background job workers
   initEmailWorker();
@@ -61,7 +45,10 @@ const initApp = async (): Promise<void> => {
 
   // error handler
   app.use(errorHandler);
-  http.createServer(app).listen(port, () => {
+
+  const server = http.createServer(app);
+  initSocket(server);
+  server.listen(port, () => {
     logger.info(`Server is running on port ${port}`);
   });
 };

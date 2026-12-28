@@ -119,7 +119,7 @@ export const getUserById = async (
 ) => {
   const result = await userRepository().findOne({
     where: { _id: id } as FindOptionsWhere<User>,
-    select,
+    select: select && { ...select, _id: true },
   });
   return result;
 };
@@ -142,7 +142,7 @@ export const getUserByEmail = async (
 ) => {
   const result = await userRepository().findOne({
     where: { email } as FindOptionsWhere<User>,
-    select,
+    select: select && { ...select, _id: true },
   });
   return result;
 };

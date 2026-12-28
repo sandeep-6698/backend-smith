@@ -3,6 +3,7 @@
 import { createFolderHeplder } from "./helper/createFolderHelper";
 import { formatFieldArgsHepler } from "./helper/formatFieldArgsHepler";
 import { formatModule } from "./helper/formatModule";
+import { type SetupOptions } from "./lib/configureProject";
 import { createBase } from "./lib/createBase";
 import { createController } from "./lib/createController";
 import { createDto } from "./lib/createDto";
@@ -13,21 +14,61 @@ import { createService } from "./lib/createService";
 import { createValidation } from "./lib/createValidation";
 import { setupAlias } from "./lib/setupAlias";
 
-const { Command } = require("commander");
+const { Command, Option } = require("commander");
 const { version } = require("../package.json");
 const program = new Command();
 
 program
-  .name("backend-smith")
-  .description("CLI tool to generate CRUD components")
+  .name("bs")
+  .description(
+    "Scaffold a TypeScript REST API (Fastify, Express, Koa or Hono) and generate CRUD modules in it"
+  )
   .version(version);
 
 // Base create
 program
   .command("create <name>")
-  .description("Create a base component")
-  .action((name: string) => {
-    createBase(name);
+  .description(
+    "Create a new project in ./<name>. Prompts for anything not given as a flag; use --yes when there is no terminal"
+  )
+  .addOption(
+    new Option("--framework <framework>", "web framework (default: fastify)").choices([
+      "fastify",
+      "express",
+      "koa",
+      "hono",
+    ])
+  )
+  .addOption(
+    new Option("--orm <orm>", "ORM (default: mongoose)").choices(["mongoose", "typeorm", "prisma"])
+  )
+  .addOption(
+    new Option("--database <engine>", "engine for typeorm/prisma (default: postgres)").choices([
+      "postgres",
+      "mysql",
+      "sqlite",
+      "mssql",
+    ])
+  )
+  .addOption(
+    new Option("--email <provider>", "email provider (default: smtp)").choices([
+      "smtp",
+      "sendgrid",
+      "mailchimp",
+    ])
+  )
+  .addOption(
+    new Option("--storage <provider>", "file storage (default: s3)").choices([
+      "s3",
+      "cloudinary",
+      "none",
+    ])
+  )
+  .option("--socket", "include Socket.IO")
+  .option("--no-socket", "leave out Socket.IO (default)")
+  .option("-y, --yes", "use defaults for everything not given, without prompting")
+  .action(async (name: string, options: SetupOptions) => {
+    await createBase(name, options);
   });
 
 // Module
@@ -121,7 +162,11 @@ program.addHelpText(
     Examples:
       # Base structure
       $ bs create my-app
-          → Creates a base project structure
+          → Creates a project, asking for framework, ORM, email, storage and Socket.IO
+
+      # No prompts (AI agents, CI)
+      $ bs create my-app --yes
+      $ bs create my-app --yes --framework hono --orm prisma --database postgres
 
       # Full module with required fields, enums, and types
       $ bs create:module user *username:String age:Number *email:String *role:USER|ADMIN
@@ -169,6 +214,10 @@ program.addHelpText(
       New modules created via create:module/create:schema/etc. are registered
       the moment their folder is created. Use "@user/user.dto" instead of a
       relative "../../user/user.dto" import if you prefer.
+
+    AI agents:
+      Pass --yes to "create", quote every field, and read AGENTS.md in the generated
+      project. New module routes must be mounted by hand in app/routes.ts.
 
     Field Notation:
       *            → Marks a field as required

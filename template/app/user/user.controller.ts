@@ -1,27 +1,27 @@
 import axios from "axios";
-import { type Request, type Response } from "express";
-import asyncHandler from "express-async-handler";
 import createHttpError from "http-errors";
 import verifyAppleToken from "verify-apple-id-token";
 import { NotFoundError } from "@common/errors";
+import { type HttpRequest } from "@common/http/types";
 import { createPaginatedResponse, createResponse } from "@common/helper/response.hepler";
 import { renderTemplate, sendEmail } from "@common/services/email/email.service";
 import {
+  authenticateUser,
   createUserTokens,
   decodeToken,
   isValidPassword,
   verifyToken,
-} from "@common/services/passport-jwt.service";
+} from "@common/services/auth.service";
 import { ProviderType } from "./user.dto";
 import * as userService from "./user.service";
 import { hashPassword } from "./user.service";
 
-export const createUser = asyncHandler(async (req: Request, res: Response) => {
+export const createUser = async (req: HttpRequest) => {
   const result = await userService.createUser(req.body);
-  res.send(createResponse(result, "User created successfully"));
-});
+  return createResponse(result, "User created successfully");
+};
 
-export const inviteUser = asyncHandler(async (req: Request, res: Response) => {
+export const inviteUser = async (req: HttpRequest) => {
   const result = await userService.createUser({
     ...req.body,
     role: "USER",
@@ -37,11 +37,10 @@ export const inviteUser = asyncHandler(async (req: Request, res: Response) => {
     subject: "Welcome to App",
     html,
   });
-  res.send(createResponse(result, "User invited successfully"));
-});
+  return createResponse(result, "User invited successfully");
+};
 
-export const verifyInvitation = asyncHandler(
-  async (req: Request, res: Response) => {
+export const verifyInvitation = async (req: HttpRequest) => {
     const { token, password } = req.body;
     const { email, expired } = decodeToken(token);
     const user = await userService.getUserByEmail(email, {
@@ -68,12 +67,10 @@ export const verifyInvitation = asyncHandler(
       active: true,
       refreshToken: tokens.refreshToken,
     });
-    res.send(createResponse(tokens, "User verified successfully"));
-  }
-);
+    return createResponse(tokens, "User verified successfully");
+};
 
-export const resetPassword = asyncHandler(
-  async (req: Request, res: Response) => {
+export const resetPassword = async (req: HttpRequest) => {
     const { token, password } = req.body;
     const { email, expired } = decodeToken(token);
     console.log({ email, expired });
@@ -99,12 +96,10 @@ export const resetPassword = asyncHandler(
       password: await hashPassword(password),
       refreshToken: "",
     });
-    res.send(createResponse(null, "Password updated successfully"));
-  }
-);
+    return createResponse(null, "Password updated successfully");
+};
 
-export const changePassword = asyncHandler(
-  async (req: Request, res: Response) => {
+export const changePassword = async (req: HttpRequest) => {
     const { currentPassword, password } = req.body;
     const user = await userService.getUserById(req.user?._id!, {
       refreshToken: true,
@@ -133,12 +128,10 @@ export const changePassword = asyncHandler(
       password: await hashPassword(password),
       provider: ProviderType.MANUAL,
     });
-    res.send(createResponse(null, "Password changed successfully"));
-  }
-);
+    return createResponse(null, "Password changed successfully");
+};
 
-export const requestResetPassword = asyncHandler(
-  async (req: Request, res: Response) => {
+export const requestResetPassword = async (req: HttpRequest) => {
     const { email } = req.body;
 
     const user = await userService.getUserByEmail(email, {
@@ -171,34 +164,33 @@ export const requestResetPassword = asyncHandler(
       subject: "Reset password",
       html,
     });
-    res.send(createResponse(null, "Reset password link sent to your email."));
-  }
-);
+    return createResponse(null, "Reset password link sent to your email.");
+};
 
-export const updateUser = asyncHandler(async (req: Request, res: Response) => {
+export const updateUser = async (req: HttpRequest) => {
   const result = await userService.updateUser(req.params.id, req.body);
-  res.send(createResponse(result, "User updated successfully"));
-});
+  return createResponse(result, "User updated successfully");
+};
 
-export const editUser = asyncHandler(async (req: Request, res: Response) => {
+export const editUser = async (req: HttpRequest) => {
   const result = await userService.editUser(req.params.id, req.body);
-  res.send(createResponse(result, "User updated successfully"));
-});
+  return createResponse(result, "User updated successfully");
+};
 
-export const deleteUser = asyncHandler(async (req: Request, res: Response) => {
+export const deleteUser = async (req: HttpRequest) => {
   const result = await userService.deleteUser(req.params.id);
-  res.send(createResponse(result, "User deleted successfully"));
-});
+  return createResponse(result, "User deleted successfully");
+};
 
-export const getUserById = asyncHandler(async (req: Request, res: Response) => {
+export const getUserById = async (req: HttpRequest) => {
   const result = await userService.getUserById(req.params.id);
   if (!result) {
     throw new NotFoundError("User not found");
   }
-  res.send(createResponse(result));
-});
+  return createResponse(result);
+};
 
-export const getAllUser = asyncHandler(async (req: Request, res: Response) => {
+export const getAllUser = async (req: HttpRequest) => {
   const page = req.query.page ? parseInt(req.query.page as string) : 1;
   const limit = req.query.limit ? parseInt(req.query.limit as string) : 20;
   const skip = (page - 1) * limit;
@@ -206,30 +198,30 @@ export const getAllUser = asyncHandler(async (req: Request, res: Response) => {
     userService.getAllUser({}, { skip, limit }),
     userService.countUser(),
   ]);
-  res.send(createPaginatedResponse(result, total, page, limit));
-});
+  return createPaginatedResponse(result, total, page, limit);
+};
 
-export const login = asyncHandler(async (req: Request, res: Response) => {
-  const tokens = createUserTokens(req.user!);
-  await userService.editUser(req.user!._id, {
+export const login = async (req: HttpRequest) => {
+  const user = await authenticateUser(req.body.email, req.body.password);
+  const tokens = createUserTokens(user);
+  await userService.editUser(user._id, {
     refreshToken: tokens.refreshToken,
   });
-  res.send(createResponse(tokens));
-});
+  return createResponse(tokens);
+};
 
-export const getUserInfo = asyncHandler(async (req: Request, res: Response) => {
+export const getUserInfo = async (req: HttpRequest) => {
   const user = await userService.getUserById(req.user?._id!);
-  res.send(createResponse(user));
-});
+  return createResponse(user);
+};
 
-export const logout = asyncHandler(async (req: Request, res: Response) => {
+export const logout = async (req: HttpRequest) => {
   const user = req.user!;
   await userService.editUser(user._id, { refreshToken: "" });
-  res.send(createResponse({ message: "User logout successfully!" }));
-});
+  return createResponse({ message: "User logout successfully!" });
+};
 
-export const refreshToken = asyncHandler(
-  async (req: Request, res: Response) => {
+export const refreshToken = async (req: HttpRequest) => {
     const { refreshToken } = req.body;
     const { email } = verifyToken(refreshToken);
     const user = await userService.getUserByEmail(email, {
@@ -253,11 +245,10 @@ export const refreshToken = asyncHandler(
     await userService.editUser(user._id, {
       refreshToken: tokens.refreshToken,
     });
-    res.send(createResponse(tokens));
-  }
-);
+    return createResponse(tokens);
+};
 
-export const appleLogin = asyncHandler(async (req: Request, res: Response) => {
+export const appleLogin = async (req: HttpRequest) => {
   if (!process.env.APPLE_BUNDLE_ID) {
     throw createHttpError({ message: "Apple bundle id not configured!" });
   }
@@ -279,10 +270,10 @@ export const appleLogin = asyncHandler(async (req: Request, res: Response) => {
     }));
   const tokens = createUserTokens(user);
   await userService.editUser(user._id, { refreshToken: tokens.refreshToken });
-  res.send(createResponse(tokens));
-});
+  return createResponse(tokens);
+};
 
-export const fbLogin = asyncHandler(async (req: Request, res: Response) => {
+export const fbLogin = async (req: HttpRequest) => {
   const urlSearchParams = new URLSearchParams({
     fields: "id,name,email,picture",
     access_token: req.body.access_token,
@@ -311,10 +302,10 @@ export const fbLogin = asyncHandler(async (req: Request, res: Response) => {
     }));
   const tokens = createUserTokens(user);
   await userService.editUser(user._id, { refreshToken: tokens.refreshToken });
-  res.send(createResponse(tokens));
-});
+  return createResponse(tokens);
+};
 
-export const googleLogin = asyncHandler(async (req: Request, res: Response) => {
+export const googleLogin = async (req: HttpRequest) => {
   const { data } = await axios.get<{
     email: string;
     name: string;
@@ -338,11 +329,10 @@ export const googleLogin = asyncHandler(async (req: Request, res: Response) => {
 
   const tokens = createUserTokens(user);
   await userService.editUser(user._id, { refreshToken: tokens.refreshToken });
-  res.send(createResponse(tokens));
-});
+  return createResponse(tokens);
+};
 
-export const linkedInLogin = asyncHandler(
-  async (req: Request, res: Response) => {
+export const linkedInLogin = async (req: HttpRequest) => {
     const { access_token } = req.body;
 
     const urlSearchParams = new URLSearchParams({
@@ -371,6 +361,5 @@ export const linkedInLogin = asyncHandler(
       }));
     const tokens = createUserTokens(user);
     await userService.editUser(user._id, { refreshToken: tokens.refreshToken });
-    res.send(createResponse(tokens));
-  }
-);
+    return createResponse(tokens);
+};
