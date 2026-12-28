@@ -20,6 +20,8 @@ export const createBase = async (name: string, options: SetupOptions = {}) => {
     fs.mkdirSync(destination);
     logger.info(`Created: ${name}`);
     fs.cpSync(getTemplatePath(), destination, { recursive: true });
+    // npm leaves .gitignore files out of published packages, so the template stores it without the dot
+    fs.renameSync(path.join(destination, "gitignore"), path.join(destination, ".gitignore"));
     logger.info("Application created");
     chdir(destination);
 

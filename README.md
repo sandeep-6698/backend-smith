@@ -5,6 +5,7 @@
 
 ## What's new
 
+- **Zod validation** in new projects: request bodies are parsed, unknown fields are dropped, and input types are inferred from the schema. Existing projects keep `express-validator`.
 - **Choice of web framework** at `bs create` time: Fastify (default), Express, Koa, or Hono. Controllers, services and validation are identical across all four; only the entry point, routes and `app/common/http` differ.
 - **Usable by AI agents and CI**: every setup choice is a flag (`--yes` skips all prompts), failures exit non-zero, and each project gets an `AGENTS.md`. See [AGENTS.md](AGENTS.md).
 - **Choice of ORM** at `bs create` time — Mongoose (MongoDB), TypeORM (PostgreSQL/MySQL/SQLite/MSSQL), or Prisma (same four engines). `create:module`/`create:schema`/`create:dto`/`create:service` remember the choice (via `.backend-smith.json`) and generate matching code from then on.
@@ -103,6 +104,12 @@ With TypeORM, also add the entity to the `entities` lists in `app/common/service
 
 Projects created before framework selection keep getting the same Express route and controller files as before.
 
+## Access rules in new projects
+
+Listing, creating and inviting users needs the `ADMIN` role; other users can read, change or delete only their own account. There is no default admin: register a user, then set `role` to `ADMIN` in the database.
+
+Google, Facebook, LinkedIn and Apple login need their IDs in the env file (`GOOGLE_CLIENT_ID`, `FACEBOOK_APP_ID`, `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `APPLE_BUNDLE_ID`), so that tokens issued to other apps are rejected.
+
 ## Available Commands
 
 | Operation | Description |
@@ -114,7 +121,7 @@ Projects created before framework selection keep getting the same Express route 
 | `create:service` | Creates a CRUD service matching the project's ORM. Pass fields when using Prisma so JSON-encoded fields are handled correctly |
 | `create:controller` | Creates a controller (identical output regardless of ORM) |
 | `create:route` | Creates a route file with generated Swagger docs |
-| `create:validation` | Creates `express-validator` validation logic for the fields |
+| `create:validation` | Creates Zod schemas for the fields (projects made before the switch to Zod get `express-validator`) |
 | `setup:alias` | Registers `@module` path aliases for every existing folder under `app/` in the current project. For projects created before this feature, or upgraded from an older `backend-smith` version. Leaves existing imports untouched |
 
 ### Command Options

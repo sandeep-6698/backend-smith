@@ -1,5 +1,4 @@
 import bcrypt from "bcrypt";
-import dayjs from "dayjs";
 import createError from "http-errors";
 import jwt from "jsonwebtoken";
 import { type IUser } from "@user/user.dto";
@@ -39,30 +38,37 @@ export const authenticateUser = async (email: string, password: string) => {
   return result;
 };
 
-export const createUserTokens = (user: Omit<IUser, "password">) => {
-  const jwtSecret = process.env.JWT_SECRET ?? "";
-  const accessToken = jwt.sign({ ...user }, jwtSecret, {
-    expiresIn: process.env.ACCESS_TOKEN_EXPIRY ?? "30m",
+export type TokenUse = "access" | "refresh" | "invite" | "reset";
+
+const signToken = (user: Partial<IUser>, tokenUse: TokenUse, expiresIn: string) => {
+  const { _id, name, email, role } = user;
+  return jwt.sign({ _id, name, email, role, tokenUse }, process.env.JWT_SECRET ?? "", {
+    expiresIn: expiresIn as jwt.SignOptions["expiresIn"],
   });
-  const refreshToken = jwt.sign({ ...user }, jwtSecret, {
-    expiresIn: process.env.REFRESH_TOKEN_EXPIRY ?? "2d",
-  });
-  return { accessToken, refreshToken };
 };
 
-export const decodeToken = (token: string) => {
-  // const jwtSecret = process.env.JWT_SECRET ?? "";
-  const decode = jwt.decode(token) as jwt.JwtPayload;
-  const expired = dayjs.unix(decode.exp!).isBefore(dayjs());
-  return { ...decode, expired } as IUser & {
-    iat: number;
-    exp: number;
-    expired: boolean;
-  };
-};
+export const createUserTokens = (user: Partial<IUser>) => ({
+  accessToken: signToken(user, "access", process.env.ACCESS_TOKEN_EXPIRY ?? "30m"),
+  refreshToken: signToken(user, "refresh", process.env.REFRESH_TOKEN_EXPIRY ?? "2d"),
+});
 
-export const verifyToken = (token: string) => {
-  const jwtSecret = process.env.JWT_SECRET ?? "";
-  const decode = jwt.verify(token, jwtSecret);
-  return decode as IUser;
+/** Single-purpose token for emailed links. It cannot be used to call the API. */
+export const createActionToken = (user: Partial<IUser>, tokenUse: "invite" | "reset") =>
+  signToken(user, tokenUse, process.env.REFRESH_TOKEN_EXPIRY ?? "2d");
+
+/** Checks signature, expiry and purpose. */
+export const verifyToken = (token: string, tokenUse: TokenUse) => {
+  let decoded: IUser & { tokenUse?: TokenUse };
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET ?? "") as unknown as typeof decoded;
+  } catch (error: any) {
+    if (error.name === "TokenExpiredError") {
+      throw createError(401, "Token expired", { data: { type: "TOKEN_EXPIRED" } });
+    }
+    throw createError(401, "Invalid token");
+  }
+  if (decoded.tokenUse !== tokenUse) {
+    throw createError(401, "Invalid token");
+  }
+  return decoded;
 };

@@ -1,26 +1,34 @@
-import { validationResult } from "express-validator";
 import createHttpError from "http-errors";
-import jwt from "jsonwebtoken";
+import { type z } from "zod";
 import { type IUser } from "@user/user.dto";
 import { AppError } from "../errors";
 import { type ErrorResponse } from "../helper/response.hepler";
+import { verifyToken } from "../services/auth.service";
 import logger from "../services/logger.service";
 import { type AuthUser, type HttpRequest } from "./types";
 
-type Runnable = { run: (req: any) => Promise<unknown> };
-export type Validation = Runnable | Runnable[];
+export type Validation = z.ZodType;
 
-export const runValidation = async (validation: Validation, req: HttpRequest) => {
-  for (const chain of Array.isArray(validation) ? validation : [validation]) {
-    await chain.run(req);
+const toPath = (path: PropertyKey[]) =>
+  path.reduce<string>(
+    (result, key) =>
+      typeof key === "number" ? `${result}[${key}]` : result ? `${result}.${String(key)}` : String(key),
+    ""
+  );
+
+/** Validates the body and replaces it with the parsed result, so controllers only see declared fields. */
+export const runValidation = async (schema: Validation, req: HttpRequest) => {
+  const result = await schema.safeParseAsync(req.body ?? {});
+  if (!result.success) {
+    const errors = result.error.issues.map((issue) => ({
+      type: "field",
+      msg: issue.message,
+      path: toPath(issue.path),
+      location: "body",
+    }));
+    throw createHttpError(400, { message: "Validation error!", data: { errors } });
   }
-  const errors = validationResult(req as any);
-  if (!errors.isEmpty()) {
-    throw createHttpError(400, {
-      message: "Validation error!",
-      data: { errors: errors.array() },
-    });
-  }
+  req.body = result.data;
 };
 
 export const authorize = (roles: IUser["role"][], authorization?: string): AuthUser => {
@@ -29,22 +37,11 @@ export const authorize = (roles: IUser["role"][], authorization?: string): AuthU
     throw createHttpError(401, { message: `Invalid token` });
   }
 
-  let user: AuthUser;
-  try {
-    user = jwt.verify(token, process.env.JWT_SECRET!) as unknown as AuthUser;
-  } catch (error: any) {
-    if (error.message === "jwt expired") {
-      throw createHttpError(401, {
-        message: `Token expired`,
-        data: { type: "TOKEN_EXPIRED" },
-      });
-    }
-    throw createHttpError(400, { message: error.message });
-  }
+  const user: AuthUser = verifyToken(token, "access");
 
   if (!roles.includes(user.role)) {
     const type = user.role.slice(0, 1) + user.role.slice(1).toLocaleLowerCase();
-    throw createHttpError(401, { message: `${type} can not access this resource` });
+    throw createHttpError(403, { message: `${type} can not access this resource` });
   }
   return user;
 };
@@ -52,10 +49,13 @@ export const authorize = (roles: IUser["role"][], authorization?: string): AuthU
 export const toErrorResponse = (err: any): ErrorResponse => {
   const isAppError = err instanceof AppError;
 
+  const status = (isAppError ? err.statusCode : err?.status ?? err?.statusCode ?? 500) as number;
+  const hideDetails = !isAppError && status >= 500;
+
   const response: ErrorResponse = {
     success: false,
-    error_code: (isAppError ? err.statusCode : err?.status ?? err?.statusCode ?? 500) as number,
-    message: (err?.message ?? "Something went wrong!") as string,
+    error_code: status,
+    message: (hideDetails ? undefined : err?.message) ?? "Something went wrong!",
     data: (isAppError ? err.data : err?.data) ?? {},
     ...(isAppError ? { code: err.errorCode } : {}),
   };

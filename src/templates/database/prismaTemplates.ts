@@ -93,6 +93,15 @@ const toIUser = (record: { id: string; [key: string]: unknown }): IUser => {
   return { _id: id, ...rest } as unknown as IUser;
 };
 
+// Secrets leave this file only when a query explicitly selects them.
+const toPublicUser = (record: { id: string; [key: string]: unknown }): IUser => {
+  const { password, refreshToken, facebookId, linkedinId, ...rest } = record;
+  return toIUser(rest as { id: string });
+};
+
+const toSelect = (select?: Prisma.UserSelect) =>
+  select && Object.keys(select).length ? { ...select, id: true } : undefined;
+
 export const createUser = async (
   data: Omit<IUser, "_id" | "createdAt" | "updatedAt">
 ) => {
@@ -102,33 +111,33 @@ export const createUser = async (
       password: data.password ? await hashPassword(data.password) : undefined,
     },
   });
-  const { refreshToken, password, ...user } = toIUser(result);
-  return user;
+  return toPublicUser(result);
 };
 
 export const updateUser = async (id: string, data: Partial<IUser>) => {
   const { _id, ...rest } = data;
   const result = await prisma.user.update({ where: { id }, data: rest });
-  return toIUser(result);
+  return toPublicUser(result);
 };
 
 export const editUser = async (id: string, data: Partial<IUser>) => {
   const { _id, ...rest } = data;
   const result = await prisma.user.update({ where: { id }, data: rest });
-  return toIUser(result);
+  return toPublicUser(result);
 };
 
 export const deleteUser = async (id: string) => {
   const result = await prisma.user.delete({ where: { id } });
-  return result;
+  return toPublicUser(result);
 };
 
 export const getUserById = async (id: string, select?: Prisma.UserSelect) => {
   const result = await prisma.user.findUnique({
     where: { id },
-    select: select ? { ...select, id: true } : undefined,
+    select: toSelect(select),
   });
-  return result ? toIUser(result) : null;
+  if (!result) return null;
+  return toSelect(select) ? toIUser(result) : toPublicUser(result);
 };
 
 export const getAllUser = async (
@@ -136,22 +145,24 @@ export const getAllUser = async (
   options?: { skip?: number; limit?: number }
 ) => {
   const result = await prisma.user.findMany({
-    select: select ? { ...select, id: true } : undefined,
+    select: toSelect(select),
     skip: options?.skip,
     take: options?.limit,
   });
-  return result.map(toIUser);
+  return result.map(toSelect(select) ? toIUser : toPublicUser);
 };
 
 export const getUserByEmail = async (
   email: string,
   select?: Prisma.UserSelect
 ) => {
+  if (!email) return null;
   const result = await prisma.user.findUnique({
     where: { email },
-    select: select ? { ...select, id: true } : undefined,
+    select: toSelect(select),
   });
-  return result ? toIUser(result) : null;
+  if (!result) return null;
+  return toSelect(select) ? toIUser(result) : toPublicUser(result);
 };
 
 export const countUser = async () => {

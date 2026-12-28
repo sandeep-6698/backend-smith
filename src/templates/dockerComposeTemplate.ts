@@ -95,6 +95,8 @@ export const dockerComposeTemplate = (orm: Orm, database: DatabaseEngine): strin
   const auxServices = [...(dbService ? [dbService] : []), REDIS_SERVICE];
 
   const env = [databaseUrlEnv(orm, database), "REDIS_URL=redis://redis:6379"];
+  // this local stack has no migrations, so let TypeORM create the tables
+  if (orm === "typeorm") env.push("DB_SYNC=true");
 
   const backendVolumes = usesFileDb ? "\n    volumes:\n      - sqlite-data:/app/backend/data" : "";
   const dependsOn = `\n    depends_on:\n${auxServices.map((s) => `      - ${s.serviceName}`).join("\n")}`;
@@ -122,6 +124,8 @@ services:
     container_name: backend
     ports:
       - "5000:5000"
+    env_file:
+      - .env.local
     environment:
 ${indentList(env, "      ")}
       - PORT=5000${dependsOn}${backendVolumes}

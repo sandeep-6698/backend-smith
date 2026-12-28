@@ -1,164 +1,66 @@
-import { body, checkExact } from "express-validator";
+import { z } from "zod";
 import { ProviderType } from "./user.dto";
 import * as userService from "./user.service";
 
-export const login = checkExact([
-  body("email")
-    .notEmpty()
-    .withMessage("Email is required")
-    .isEmail()
-    .withMessage("Email must be valid"),
-  body("password")
-    .notEmpty()
-    .withMessage("Password is required")
-    .isString()
-    .withMessage("Password must be a string"),
-]);
+const required = (label: string) =>
+  z.string({ error: `${label} is required` }).min(1, { error: `${label} is required`, abort: true });
 
-export const verifyInvitation = checkExact([
-  body("token")
-    .notEmpty()
-    .bail()
-    .withMessage("Token is required")
-    .isString()
-    .bail()
-    .withMessage("Token must be string"),
-  body("password")
-    .notEmpty()
-    .withMessage("Password is required")
-    .isString()
-    .withMessage("Password must be a string"),
-  body("confirmPassword").custom((value, { req }) => {
-    if (value !== req.body.password) {
-      throw new Error("Password confirmation does not match password");
+const email = z.email({
+  error: (issue) => (issue.input ? "Email must be valid" : "Email is required"),
+  abort: true,
+});
+
+const newEmail = email.refine(async (value) => !(await userService.getUserByEmail(value)), {
+  error: "Email is already exist.",
+});
+
+const passwords = { password: required("Password"), confirmPassword: z.string().optional() };
+
+const passwordsMatch = (body: { password: string; confirmPassword?: string }) =>
+  body.password === body.confirmPassword;
+const mismatch = { error: "Password confirmation does not match password", path: ["confirmPassword"] };
+
+export const login = z.strictObject({ email, password: required("Password") });
+
+export const verifyInvitation = z
+  .strictObject({ token: required("Token"), ...passwords })
+  .refine(passwordsMatch, mismatch);
+
+export const changePassword = z
+  .strictObject({ currentPassword: z.string().optional(), ...passwords })
+  .refine(passwordsMatch, mismatch);
+
+export const verifyEmail = z.strictObject({ email: newEmail });
+
+export const forgotPassword = z.strictObject({
+  email: email.superRefine(async (value, ctx) => {
+    const user = await userService.getUserByEmail(value);
+    if (!user) {
+      ctx.addIssue({ code: "custom", message: "User not found!" });
+    } else if (user.provider !== ProviderType.MANUAL) {
+      ctx.addIssue({ code: "custom", message: `Please login with ${user.provider}` });
     }
-    return true;
   }),
-]);
+});
 
-export const changePassword = checkExact([
-  body("currentPassword").custom(async (value, { req }) => {
-    const user = await userService.getUserById(req.user._id, {
-      provider: true,
-    });
-    if (user?.provider === ProviderType.MANUAL && !value)
-      throw new Error("Current password is required.");
-    return true;
-  }),
-  body("password")
-    .notEmpty()
-    .withMessage("Password is required")
-    .isString()
-    .withMessage("Password must be a string"),
-  body("confirmPassword").custom((value, { req }) => {
-    if (value !== req.body.password) {
-      throw new Error("Password confirmation does not match password");
-    }
-    return true;
-  }),
-]);
+export const createUser = z
+  .strictObject({ name: required("Name"), email: newEmail, ...passwords })
+  .refine(passwordsMatch, mismatch);
 
-export const verifyEmail = checkExact([
-  body("email")
-    .notEmpty()
-    .withMessage("Email is required")
-    .isEmail()
-    .withMessage("Email must be valid")
-    .custom(async (value) => {
-      const user = await userService.getUserByEmail(value);
-      if (user) throw new Error("Email is already exist.");
-      return true;
-    }),
-]);
+// Passwords are deliberately not accepted here: use /change-password.
+const profileFields = {
+  email: email.optional(),
+  image: z.string().optional(),
+  role: z.enum(["USER", "ADMIN"]).optional(),
+  active: z.boolean().optional(),
+  blocked: z.boolean().optional(),
+  blockReason: z.string().optional(),
+};
 
-export const forgotPassword = checkExact([
-  body("email")
-    .notEmpty()
-    .withMessage("Email is required")
-    .isEmail()
-    .withMessage("Email must be valid")
-    .custom(async (value) => {
-      const user = await userService.getUserByEmail(value);
-      if (!user) {
-        throw new Error("User not found!");
-      }
-      if (user.provider !== ProviderType.MANUAL)
-        throw new Error(`Please login with ${ProviderType.MANUAL}`);
-      return true;
-    }),
-]);
+export const updateUser = z.strictObject({ name: required("name"), ...profileFields });
 
-export const createUser = checkExact([
-  body("name")
-    .notEmpty()
-    .withMessage("Name is required")
-    .isString()
-    .withMessage("Name must be a string"),
-  body("email")
-    .notEmpty()
-    .withMessage("Email is required")
-    .isEmail()
-    .withMessage("Email must be valid")
-    .custom(async (value) => {
-      const user = await userService.getUserByEmail(value);
-      if (user) throw new Error("Email is already exist.");
-      return true;
-    }),
-  body("password")
-    .notEmpty()
-    .withMessage("Password is required")
-    .isString()
-    .withMessage("Password must be a string"),
-  body("confirmPassword").custom((value, { req }) => {
-    if (value !== req.body.password) {
-      throw new Error("Password confirmation does not match password");
-    }
-    return true;
-  }),
-]);
+export const editUser = z.strictObject({ name: z.string().optional(), ...profileFields });
 
-export const updateUser = [
-  body("name")
-    .notEmpty()
-    .withMessage("name is required")
-    .isString()
-    .withMessage("name must be a string"),
-  body("email")
-    .notEmpty()
-    .withMessage("email is required")
-    .isString()
-    .withMessage("email must be a string"),
-  body("active").isBoolean().withMessage("active must be a boolean"),
-  body("password")
-    .notEmpty()
-    .withMessage("password is required")
-    .isString()
-    .withMessage("password must be a string"),
-];
+export const refreshToken = z.object({ refreshToken: required("refreshToken") });
 
-export const editUser = [
-  body("name").isString().withMessage("name must be a string"),
-  body("email").isString().withMessage("email must be a string"),
-  body("active").isBoolean().withMessage("active must be a boolean"),
-  body("password").isString().withMessage("password must be a string"),
-];
-
-export const refreshToken = [
-  body("refreshToken")
-    .notEmpty()
-    .bail()
-    .withMessage("Refresh token is required")
-    .isString()
-    .bail()
-    .withMessage("refreshToken must be string"),
-];
-
-export const socialLogin = (name: string) => [
-  body(name)
-    .notEmpty()
-    .bail()
-    .withMessage(`${name} is required`)
-    .isString()
-    .bail()
-    .withMessage(`${name} must be string`),
-];
+export const socialLogin = (name: string) => z.object({ [name]: required(name) });

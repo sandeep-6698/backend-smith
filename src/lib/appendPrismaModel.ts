@@ -1,21 +1,25 @@
 import fs from "fs";
 import path from "path";
-import { getRefFields } from "../helper/getRefFields";
+import { parseFieldsHelper } from "../helper/parseFieldsHelper";
 import { runCommandHelper } from "../helper/runCommandHelper";
 import { toPascalCase } from "../helper/toPascalCase";
-import { prismaModelTemplate } from "../templates/prismaModelTemplate";
+import { prismaModelTemplate, relationName } from "../templates/prismaModelTemplate";
 import logger from "./logger";
 
-const addInverseRelation = (schema: string, refModelName: string, currentModelName: string): string => {
-  const inverseFieldName = `${currentModelName.charAt(0).toLowerCase()}${currentModelName.slice(1)}s`;
+const addInverseRelation = (
+  schema: string,
+  refModelName: string,
+  currentModelName: string,
+  relation?: string
+): string => {
+  const base = `${currentModelName.charAt(0).toLowerCase()}${currentModelName.slice(1)}s`;
+  const inverseFieldName = relation ? `${base}_${relation.split("_")[1]}` : base;
   const modelRegex = new RegExp(`(model\\s+${refModelName}\\s*{[^}]*)(})`);
 
-  if (new RegExp(`${inverseFieldName}\\s+${currentModelName}\\[\\]`).test(schema)) {
-    return schema;
-  }
-
   return schema.replace(modelRegex, (_match, body, closingBrace) => {
-    return `${body}  ${inverseFieldName} ${currentModelName}[]\n${closingBrace}`;
+    if (new RegExp(`\\s${inverseFieldName}\\s`).test(body)) return `${body}${closingBrace}`;
+    const attribute = relation ? ` @relation("${relation}")` : "";
+    return `${body}  ${inverseFieldName} ${currentModelName}[]${attribute}\n${closingBrace}`;
   });
 };
 
@@ -33,10 +37,13 @@ export const appendPrismaModel = async (module: string, fields: string[]) => {
     return;
   }
 
-  for (const ref of getRefFields(fields)) {
-    const refName = toPascalCase(ref);
+  const parsed = parseFieldsHelper(fields);
+  for (const [key, field] of Object.entries(parsed)) {
+    if (!field.ref) continue;
+    const refName = toPascalCase(field.ref);
     if (new RegExp(`model\\s+${refName}\\s*{`).test(schema)) {
-      schema = addInverseRelation(schema, refName, name);
+      const relation = relationName(name, key, refName, Object.values(parsed));
+      schema = addInverseRelation(schema, refName, name, relation);
     } else {
       logger.warn(
         `Referenced model "${refName}" not found in prisma/schema.prisma — add it, including a "${module}s ${name}[]" relation field, before running \`prisma generate\`.`

@@ -9,6 +9,8 @@ export type Framework = "express" | "fastify" | "koa" | "hono";
 export type ProjectConfig = {
   /** Missing in projects created before framework selection; those use the legacy Express layout. */
   framework?: Framework;
+  /** Missing in projects created before Zod; those keep express-validator. */
+  validator?: "zod";
   orm: Orm;
   database: DatabaseEngine;
 };

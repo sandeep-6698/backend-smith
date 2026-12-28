@@ -140,6 +140,8 @@ export const getUserByEmail = async (
   email: string,
   select?: FindOptionsSelect<User>
 ) => {
+  // TypeORM drops undefined conditions, which would match the first user
+  if (!email) return null;
   const result = await userRepository().findOne({
     where: { email } as FindOptionsWhere<User>,
     select: select && { ...select, _id: true },
@@ -168,11 +170,14 @@ const parseConnectionUrl = (url: string) => {
   };
 };
 
+// Changing the schema automatically can drop data, so production has to opt in with DB_SYNC=true.
+const synchronize = process.env.NODE_ENV !== "production" || process.env.DB_SYNC === "true";
+
 const getDataSourceOptions = (): DataSourceOptions => {
   const databaseUrl = process.env.DATABASE_URL ?? "";
 
   if (databaseUrl.startsWith("mysql://")) {
-    return { type: "mysql", ...parseConnectionUrl(databaseUrl), entities: [User], synchronize: true };
+    return { type: "mysql", ...parseConnectionUrl(databaseUrl), entities: [User], synchronize };
   }
   if (databaseUrl.startsWith("sqlserver://") || databaseUrl.startsWith("mssql://")) {
     return {
@@ -180,13 +185,13 @@ const getDataSourceOptions = (): DataSourceOptions => {
       ...parseConnectionUrl(databaseUrl),
       options: { encrypt: false },
       entities: [User],
-      synchronize: true,
+      synchronize,
     };
   }
   if (databaseUrl.startsWith("postgres://") || databaseUrl.startsWith("postgresql://")) {
-    return { type: "postgres", ...parseConnectionUrl(databaseUrl), entities: [User], synchronize: true };
+    return { type: "postgres", ...parseConnectionUrl(databaseUrl), entities: [User], synchronize };
   }
-  return { type: "sqlite", database: databaseUrl || "dev.sqlite", entities: [User], synchronize: true };
+  return { type: "sqlite", database: databaseUrl || "dev.sqlite", entities: [User], synchronize };
 };
 
 export const AppDataSource = new DataSource(getDataSourceOptions());

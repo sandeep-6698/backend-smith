@@ -33,7 +33,7 @@ app.use(errorHandler);
 const secureHeaders = helmet();
 const docsHeaders = helmet({ contentSecurityPolicy: false });
 app.use(async (ctx, next) => {
-  await (ctx.path === "/api-docs" ? docsHeaders : secureHeaders)(ctx, next);
+  await (ctx.path.startsWith("/api-docs") ? docsHeaders : secureHeaders)(ctx, next);
 });
 
 app.use(compress());

@@ -19,7 +19,9 @@ export const serviceTemplate = (module: string) => {
             };
 
             export const edit${name} = async (id: string, data: Partial<I${name}>) => {
-                const result = await ${name}Schema.findOneAndUpdate({ _id: id }, data);
+                const result = await ${name}Schema.findOneAndUpdate({ _id: id }, data, {
+                    new: true,
+                });
                 return result;
             };
 
