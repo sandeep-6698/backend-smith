@@ -1,8 +1,8 @@
-import express from "express";
+import { Router } from "express";
 import userRoutes from "@user/user.route";
 
 // routes
-const router = express.Router();
+const router = Router();
 
 router.use("/users", userRoutes);
 

@@ -19,7 +19,7 @@ const options: swaggerJsdoc.Options = {
       },
     },
   },
-  apis: [path.join(process.cwd(), "app/**/*.route.ts")],
+  apis: [path.join(process.cwd(), "app/**/*.{route,docs}.ts")],
 };
 
 export const swaggerSpec = swaggerJsdoc(options);

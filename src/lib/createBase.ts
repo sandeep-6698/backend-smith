@@ -4,20 +4,21 @@ import path from "path";
 import simpleGit from "simple-git";
 import { getTemplatePath } from "../helper/getTemplatePath";
 import { runCommandHelper } from "../helper/runCommandHelper";
-import { configureProject } from "./configureProject";
+import { configureProject, resolveSetup, type SetupOptions } from "./configureProject";
 import logger from "./logger";
 
-export const createBase = async (name: string) => {
+export const createBase = async (name: string, options: SetupOptions = {}) => {
   try {
     const destination = path.join(process.cwd(), name);
-    // Check if the folder already exists
-    if (!fs.existsSync(destination)) {
-      fs.mkdirSync(destination);
-      logger.info(`Created: ${name}`);
-    } else {
-      logger.warn(`Folder already exists: ${name}`);
+    if (fs.existsSync(destination)) {
+      logger.error(`Folder already exists: ${name}`);
+      process.exitCode = 1;
       return;
     }
+    // Ask everything before touching the disk, so a cancelled or invalid setup leaves nothing behind.
+    const answers = await resolveSetup(options);
+    fs.mkdirSync(destination);
+    logger.info(`Created: ${name}`);
     fs.cpSync(getTemplatePath(), destination, { recursive: true });
     logger.info("Application created");
     chdir(destination);
@@ -25,7 +26,7 @@ export const createBase = async (name: string) => {
     const git = simpleGit(destination);
     await git.init();
 
-    await configureProject(destination);
+    configureProject(destination, answers);
 
     try {
       logger.info("Installing packages using pnpm...");
@@ -52,7 +53,8 @@ export const createBase = async (name: string) => {
 
     logger.info("Ready to use");
   } catch (error) {
-    console.log(error);
-    logger.error("Faile to setup repo");
+    logger.error(error instanceof Error ? error.message : String(error));
+    logger.error("Failed to set up the project");
+    process.exitCode = 1;
   }
 };

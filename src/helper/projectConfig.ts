@@ -4,7 +4,11 @@ import path from "path";
 export type Orm = "mongoose" | "typeorm" | "prisma";
 export type DatabaseEngine = "mongodb" | "postgres" | "mysql" | "sqlite" | "mssql";
 
+export type Framework = "express" | "fastify" | "koa" | "hono";
+
 export type ProjectConfig = {
+  /** Missing in projects created before framework selection; those use the legacy Express layout. */
+  framework?: Framework;
   orm: Orm;
   database: DatabaseEngine;
 };

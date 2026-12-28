@@ -3,8 +3,9 @@ import path from "path";
 import prompts from "prompts";
 import { addDependencies } from "../helper/addDependencies";
 import { appendEnvVars } from "../helper/appendEnvVars";
+import { FRAMEWORK_CHOICES, FRAMEWORK_DEPS, getFrameworkPath } from "../helper/frameworks";
 import { pruneDependencies } from "../helper/pruneDependencies";
-import { type DatabaseEngine, type Orm, writeProjectConfig } from "../helper/projectConfig";
+import { type DatabaseEngine, type Framework, type Orm, writeProjectConfig } from "../helper/projectConfig";
 import {
   mongooseDatabaseServiceTemplate,
   mongooseUserDtoTemplate,
@@ -26,6 +27,7 @@ import {
   typeormUserEntityTemplate,
   typeormUserServiceTemplate,
 } from "../templates/database/typeormTemplates";
+import { agentsTemplate } from "../templates/agentsTemplate";
 import { dockerComposeTemplate } from "../templates/dockerComposeTemplate";
 import logger from "./logger";
 
@@ -130,6 +132,13 @@ const applyDatabase = (destination: string, orm: Orm, dbEngine: DatabaseEngine) 
   appendEnvVars(destination, { DATABASE_URL: `"${PRISMA_EXAMPLE_URL[engine]}"` });
 };
 
+const applyFramework = (destination: string, framework: Framework) => {
+  fs.cpSync(getFrameworkPath(framework), destination, { recursive: true });
+  const { dependencies, devDependencies } = FRAMEWORK_DEPS[framework];
+  addDependencies(destination, dependencies);
+  addDependencies(destination, devDependencies, "devDependencies");
+};
+
 const applyEmailProvider = (destination: string, provider: EmailProvider) => {
   const providersDir = path.join(destination, "app/common/services/email/providers");
   fs.writeFileSync(
@@ -179,31 +188,48 @@ const applyStorageProvider = (destination: string, provider: StorageProvider) =>
 };
 
 const applySocket = (destination: string, include: boolean) => {
+  if (include) return;
+
   const indexPath = path.join(destination, "index.ts");
-
-  if (include) {
-    let content = fs.readFileSync(indexPath, "utf-8");
-    content = content.replace(
-      'import logger from "./app/common/services/logger.service";',
-      'import { initSocket } from "./app/common/services/socket.service";\nimport logger from "./app/common/services/logger.service";'
-    );
-    content = content.replace(
-      "  http.createServer(app).listen(port, () => {\n    logger.info(`Server is running on port ${port}`);\n  });",
-      "  const server = http.createServer(app);\n  initSocket(server);\n  server.listen(port, () => {\n    logger.info(`Server is running on port ${port}`);\n  });"
-    );
-    fs.writeFileSync(indexPath, content);
-    return;
-  }
-
+  const content = fs.readFileSync(indexPath, "utf-8");
+  fs.writeFileSync(indexPath, content.replace(/^.*initSocket.*\n/gm, ""));
   fs.rmSync(path.join(destination, "app/common/services/socket.service.ts"), {
     force: true,
   });
   pruneDependencies(destination, ["socket.io"]);
 };
 
-export const configureProject = async (destination: string): Promise<void> => {
-  const answers = await prompts(
-    [
+export type SetupOptions = {
+  framework?: Framework;
+  orm?: Orm;
+  database?: Exclude<DatabaseEngine, "mongodb">;
+  email?: EmailProvider;
+  storage?: StorageProvider;
+  socket?: boolean;
+  yes?: boolean;
+};
+
+export type SetupAnswers = Required<Omit<SetupOptions, "yes" | "database">> & {
+  database: DatabaseEngine;
+};
+
+const DEFAULTS: Required<Omit<SetupOptions, "yes">> = {
+  framework: "fastify",
+  orm: "mongoose",
+  database: "postgres",
+  email: "smtp",
+  storage: "s3",
+  socket: false,
+};
+
+const QUESTIONS: prompts.PromptObject<string>[] = [
+      {
+        type: "select",
+        name: "framework",
+        message: "Which web framework do you want to use?",
+        choices: FRAMEWORK_CHOICES,
+        initial: 0,
+      },
       {
         type: "select",
         name: "orm",
@@ -216,7 +242,7 @@ export const configureProject = async (destination: string): Promise<void> => {
         initial: 0,
       },
       {
-        type: (prev: Orm) => (prev === "mongoose" ? null : "select"),
+        type: "select",
         name: "database",
         message: "Which database engine?",
         choices: [
@@ -255,27 +281,62 @@ export const configureProject = async (destination: string): Promise<void> => {
         message: "Include Socket.IO for websockets?",
         initial: false,
       },
-    ],
-    {
-      onCancel: () => {
-        logger.warn("Setup cancelled.");
-        process.exit(1);
-      },
+];
+
+/** Resolves every setup choice from flags, falling back to defaults (--yes) or interactive prompts. */
+export const resolveSetup = async (options: SetupOptions): Promise<SetupAnswers> => {
+  const { yes, ...flags } = options;
+  const answers: Record<string, any> = yes ? { ...DEFAULTS, ...flags } : { ...flags };
+
+  for (const question of QUESTIONS) {
+    const name = question.name as string;
+    if (answers[name] !== undefined) continue;
+    if (name === "database" && answers.orm === "mongoose") continue;
+
+    if (!process.stdin.isTTY) {
+      const missing = QUESTIONS.map((q) => q.name as string)
+        .filter((key) => answers[key] === undefined)
+        .filter((key) => key !== "database" || answers.orm !== "mongoose")
+        .map((key) => `--${key}`);
+      throw new Error(
+        `No terminal to prompt on. Pass --yes to accept defaults, or set: ${missing.join(" ")}`
+      );
     }
-  );
 
-  const orm = answers.orm as Orm;
-  const database: DatabaseEngine = orm === "mongoose" ? "mongodb" : (answers.database as DatabaseEngine);
-  const email = answers.email as EmailProvider;
-  const storage = answers.storage as StorageProvider;
-  const socket = answers.socket as boolean;
+    Object.assign(
+      answers,
+      await prompts(question, {
+        onCancel: () => {
+          logger.warn("Setup cancelled.");
+          process.exit(1);
+        },
+      })
+    );
+  }
 
+  if (answers.orm === "mongoose") {
+    if (flags.database) {
+      throw new Error("--database needs --orm typeorm or prisma. Mongoose always uses MongoDB.");
+    }
+    answers.database = "mongodb";
+  }
+  return answers as SetupAnswers;
+};
+
+export const configureProject = (destination: string, answers: SetupAnswers) => {
+  const { framework, orm, database, email, storage, socket } = answers;
+  applyFramework(destination, framework);
   applyDatabase(destination, orm, database);
   applyEmailProvider(destination, email);
   applyStorageProvider(destination, storage);
   applySocket(destination, socket);
-  writeProjectConfig(destination, { orm, database });
+  writeProjectConfig(destination, { framework, orm, database });
+  fs.writeFileSync(
+    path.join(destination, "AGENTS.md"),
+    agentsTemplate({ framework, orm, database })
+  );
 
+  logger.info(`Framework: ${framework}`);
   logger.info(`ORM: ${orm} (${database})`);
   logger.info(`Email provider: ${email}`);
   logger.info(`Storage provider: ${storage}`);

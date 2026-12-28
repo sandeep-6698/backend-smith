@@ -1,12 +1,3 @@
-import { Router } from "express";
-import passport from "passport";
-import { catchError } from "@common/middleware/cath-error.middleware";
-import { roleAuth } from "@common/middleware/role-auth.middleware";
-import * as userController from "./user.controller";
-import * as userValidator from "./user.validation";
-
-const router = Router();
-
 /**
  * @swagger
  * components:
@@ -95,7 +86,6 @@ const router = Router();
  *                     hasPrev:
  *                       type: boolean
  */
-router.get("/", userController.getAllUser);
 
 /**
  * @swagger
@@ -113,7 +103,6 @@ router.get("/", userController.getAllUser);
  *             schema:
  *               $ref: '#/components/schemas/User'
  */
-router.get("/me", roleAuth(["USER"]), userController.getUserInfo);
 
 /**
  * @swagger
@@ -135,7 +124,6 @@ router.get("/me", roleAuth(["USER"]), userController.getUserInfo);
  *             schema:
  *               $ref: '#/components/schemas/User'
  */
-router.get("/:id", userController.getUserById);
 
 /**
  * @swagger
@@ -153,7 +141,6 @@ router.get("/:id", userController.getUserById);
  *       '200':
  *         description: Success
  */
-router.delete("/:id", userController.deleteUser);
 
 /**
  * @swagger
@@ -175,7 +162,6 @@ router.delete("/:id", userController.deleteUser);
  *             schema:
  *               $ref: '#/components/schemas/User'
  */
-router.post("/", userValidator.createUser, catchError, userController.createUser);
 
 /**
  * @swagger
@@ -203,7 +189,6 @@ router.post("/", userValidator.createUser, catchError, userController.createUser
  *             schema:
  *               $ref: '#/components/schemas/User'
  */
-router.put("/:id", userValidator.updateUser, catchError, userController.updateUser);
 
 /**
  * @swagger
@@ -231,7 +216,6 @@ router.put("/:id", userValidator.updateUser, catchError, userController.updateUs
  *             schema:
  *               $ref: '#/components/schemas/User'
  */
-router.patch("/:id", userValidator.editUser, catchError, userController.editUser);
 
 /**
  * @swagger
@@ -253,12 +237,6 @@ router.patch("/:id", userValidator.editUser, catchError, userController.editUser
  *             schema:
  *               $ref: '#/components/schemas/User'
  */
-router.post(
-  "/register",
-  userValidator.createUser,
-  catchError,
-  userController.createUser
-);
 
 /**
  * @swagger
@@ -280,12 +258,6 @@ router.post(
  *       '200':
  *         description: Success
  */
-router.post(
-  "/invite",
-  userValidator.verifyEmail,
-  catchError,
-  userController.inviteUser
-);
 
 /**
  * @swagger
@@ -311,12 +283,6 @@ router.post(
  *       '200':
  *         description: Success
  */
-router.post(
-  "/verify-invitation",
-  userValidator.verifyInvitation,
-  catchError,
-  userController.verifyInvitation
-);
 
 /**
  * @swagger
@@ -342,12 +308,6 @@ router.post(
  *       '200':
  *         description: Success
  */
-router.post(
-  "/reset-password",
-  userValidator.verifyInvitation,
-  catchError,
-  userController.resetPassword
-);
 
 /**
  * @swagger
@@ -369,12 +329,6 @@ router.post(
  *       '200':
  *         description: Success
  */
-router.post(
-  "/forgot-password",
-  userValidator.forgotPassword,
-  catchError,
-  userController.requestResetPassword
-);
 
 /**
  * @swagger
@@ -402,13 +356,6 @@ router.post(
  *       '200':
  *         description: Success
  */
-router.post(
-  "/change-password",
-  roleAuth(["USER"]),
-  userValidator.changePassword,
-  catchError,
-  userController.changePassword
-);
 
 /**
  * @swagger
@@ -432,13 +379,6 @@ router.post(
  *       '200':
  *         description: Success
  */
-router.post(
-  "/login",
-  userValidator.login,
-  catchError,
-  passport.authenticate("login", { session: false }),
-  userController.login
-);
 
 /**
  * @swagger
@@ -460,12 +400,6 @@ router.post(
  *       '200':
  *         description: Success
  */
-router.post(
-  "/refresh-token",
-  userValidator.refreshToken,
-  catchError,
-  userController.refreshToken
-);
 
 /**
  * @swagger
@@ -479,7 +413,6 @@ router.post(
  *       '200':
  *         description: Success
  */
-router.post("/logout", roleAuth(["USER"]), userController.logout);
 
 /**
  * @swagger
@@ -501,12 +434,6 @@ router.post("/logout", roleAuth(["USER"]), userController.logout);
  *       '200':
  *         description: Success
  */
-router.post(
-  "/social/google",
-  userValidator.socialLogin("access_token"),
-  catchError,
-  userController.googleLogin
-);
 
 /**
  * @swagger
@@ -528,12 +455,6 @@ router.post(
  *       '200':
  *         description: Success
  */
-router.post(
-  "/social/facebook",
-  userValidator.socialLogin("access_token"),
-  catchError,
-  userController.fbLogin
-);
 
 /**
  * @swagger
@@ -555,12 +476,6 @@ router.post(
  *       '200':
  *         description: Success
  */
-router.post(
-  "/social/linkedin",
-  userValidator.socialLogin("access_token"),
-  catchError,
-  userController.linkedInLogin
-);
 
 /**
  * @swagger
@@ -582,11 +497,3 @@ router.post(
  *       '200':
  *         description: Success
  */
-router.post(
-  "/social/apple",
-  userValidator.socialLogin("id_token"),
-  catchError,
-  userController.appleLogin
-);
-
-export default router;

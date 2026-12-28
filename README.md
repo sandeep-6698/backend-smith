@@ -1,10 +1,12 @@
 
 # Backend Smith (CLI Tool)
 
-**Backend Smith** is a CLI tool, invoked using the command `bs`, that scaffolds a production-ready Express.js backend and generates CRUD modules (schemas/entities/models, DTOs, services, controllers, routes, and validation) from a simple field syntax. The base project supports **Mongoose, TypeORM, or Prisma**, and every command adapts its output to whichever ORM the project was created with.
+**Backend Smith** is a CLI tool, invoked using the command `bs`, that scaffolds a production-ready Fastify (default), Express, Koa, or Hono backend and generates CRUD modules (schemas/entities/models, DTOs, services, controllers, routes, and validation) from a simple field syntax. The base project supports **Mongoose, TypeORM, or Prisma**, and every command adapts its output to whichever ORM the project was created with.
 
 ## What's new
 
+- **Choice of web framework** at `bs create` time: Fastify (default), Express, Koa, or Hono. Controllers, services and validation are identical across all four; only the entry point, routes and `app/common/http` differ.
+- **Usable by AI agents and CI**: every setup choice is a flag (`--yes` skips all prompts), failures exit non-zero, and each project gets an `AGENTS.md`. See [AGENTS.md](AGENTS.md).
 - **Choice of ORM** at `bs create` time — Mongoose (MongoDB), TypeORM (PostgreSQL/MySQL/SQLite/MSSQL), or Prisma (same four engines). `create:module`/`create:schema`/`create:dto`/`create:service` remember the choice (via `.backend-smith.json`) and generate matching code from then on.
 - **Relationships / foreign keys** — `category:ref(Category)` generates a `categoryId` field wired up correctly for whichever ORM is active (Mongoose `ObjectId` + `ref`, TypeORM `@ManyToOne`, Prisma `@relation`, inverse relation included automatically for Prisma).
 - **Swagger/OpenAPI docs** generated automatically from your field list — every `create:route` (and `create:module`) produces `@swagger` annotations, served at `/api-docs`.
@@ -55,8 +57,9 @@ Then, you can run it with `npx`:
 bs create my-app
 ```
 
-This scaffolds a new project in `./my-app` and walks you through a short interactive setup:
+This scaffolds a new project in `./my-app` and walks you through a short interactive setup. Every question is also a flag, for example `bs create my-app --yes --framework hono` (see [AGENTS.md](AGENTS.md)).
 
+0. **Web framework**: Fastify (default), Express, Koa, or Hono.
 1. **ORM / database** — Mongoose (MongoDB), TypeORM, or Prisma. If you pick TypeORM or Prisma, you're then asked which engine: PostgreSQL, MySQL, SQLite, or Microsoft SQL Server.
 2. **Email provider** — SMTP (nodemailer), SendGrid, or Mailchimp Transactional.
 3. **File storage** — Amazon S3, Cloudinary, or none.
@@ -82,6 +85,21 @@ Every project created with `bs create` includes, out of the box:
 | Pagination | Standard `{ data, pagination }` envelope on every generated list endpoint |
 | Errors | Typed `AppError` subclasses (`NotFoundError`, `BadRequestError`, `ValidationError`, ...) with consistent `error_code`/`code` fields |
 | Containers | `docker-compose.yml` matching your database (+ Redis for the job queue), `Dockerfile` |
+
+## Mounting a module's routes
+
+`create:module` does not edit `app/routes.ts`. Import the new router there and mount it:
+
+| Framework | Code |
+|---|---|
+| Fastify | `await app.register(productRoutes, { prefix: "/products" });` |
+| Express | `router.use("/products", productRoutes);` |
+| Koa | `router.use("/products", productRoutes.routes(), productRoutes.allowedMethods());` |
+| Hono | `router.route("/products", productRoutes);` |
+
+With TypeORM, also add the entity to the `entities` lists in `app/common/services/data-source.ts`.
+
+Projects created before framework selection keep getting the same Express route and controller files as before.
 
 ## Available Commands
 
@@ -179,6 +197,7 @@ Your choice is written to `.backend-smith.json` at the project root:
 
 ```json
 {
+  "framework": "fastify",
   "orm": "typeorm",
   "database": "postgres"
 }
