@@ -39,5 +39,8 @@ Other generators: `create:schema`, `create:dto`, `create:service`, `create:contr
 - Generators never overwrite files. They warn and continue.
 - A new module's routes are **not** mounted automatically.
 
+When a newer release exists, `bs` prints an "Update available" notice to stderr after a command (checked at most
+once a day). It is skipped when `CI` or `NO_UPDATE_NOTIFIER` is set.
+
 Each generated project has its own `AGENTS.md` with the exact follow-up steps for its framework and ORM.
 Read it before editing the project.

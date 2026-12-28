@@ -3,6 +3,7 @@
 import { createFolderHeplder } from "./helper/createFolderHelper";
 import { formatFieldArgsHepler } from "./helper/formatFieldArgsHepler";
 import { formatModule } from "./helper/formatModule";
+import { notifyIfOutdated } from "./helper/updateNotifier";
 import { type SetupOptions } from "./lib/configureProject";
 import { createBase } from "./lib/createBase";
 import { createController } from "./lib/createController";
@@ -23,7 +24,8 @@ program
   .description(
     "Scaffold a TypeScript REST API (Fastify, Express, Koa or Hono) and generate CRUD modules in it"
   )
-  .version(version);
+  .version(version)
+  .hook("postAction", () => notifyIfOutdated(version));
 
 // Base create
 program
@@ -237,4 +239,4 @@ program.addHelpText(
     `
 );
 
-program.parse(process.argv);
+program.parseAsync(process.argv);

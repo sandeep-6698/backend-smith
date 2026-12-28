@@ -41,6 +41,8 @@ To use Backend Smith, install it globally or locally.
 
 `npm install -g backend-smith`
 
+After a command, `bs` tells you if a newer version is available. It checks the npm registry at most once a day. Set `NO_UPDATE_NOTIFIER=1` to turn this off.
+
 ### Local Installation
 
 To use it locally in your project:
